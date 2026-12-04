@@ -1,0 +1,90 @@
+version: 1
+
+# SQL fragments use these table aliases. These are metadata, not executable views.
+query_contexts:
+  engagement_cohort:
+    from_sql: |
+      engagements e
+      JOIN campaigns c ON e.campaign_id = c.campaign_id
+      LEFT JOIN adoptions a ON e.engagement_id = a.engagement_id
+    description: Retains engaged customers who did not adopt. Use for conversion and engagement-cohort analysis.
+    dimensions:
+      campaign: c.campaign_name
+      campaign_id: c.campaign_id
+      channel: c.channel
+      product: c.product
+      quarter: c.campaign_quarter
+      customer_segment: e.customer_segment
+      country: e.country
+      engagement_date: e.engagement_date
+  campaign:
+    from_sql: campaigns c
+    dimensions:
+      campaign: c.campaign_name
+      campaign_id: c.campaign_id
+      channel: c.channel
+      product: c.product
+      quarter: c.campaign_quarter
+
+metrics:
+  total_engagements:
+    description: Number of distinct marketing engagement events, including repeat customer interactions.
+    synonyms: [engagement events, total interactions]
+    context: engagement_cohort
+    sql_expression: COUNT(DISTINCT e.engagement_id)
+    unit: events
+  engaged_customers:
+    description: Number of unique customers with at least one engagement in the selected scope.
+    synonyms: [unique reach, unique engaged customers, customer reach, cross-channel reach]
+    context: engagement_cohort
+    sql_expression: COUNT(DISTINCT e.customer_id)
+    unit: customers
+  total_adoptions:
+    description: Number of distinct recorded product adoption events; not deduplicated across customer and product.
+    synonyms: [adoption events, total adoption records, total adoptions]
+    context: engagement_cohort
+    sql_expression: COUNT(DISTINCT a.adoption_id)
+    unit: events
+  adopted_customers:
+    description: Number of unique engaged customers with at least one attributed adoption.
+    synonyms: [unique adopters, adopted CIDs, adopting customers]
+    context: engagement_cohort
+    sql_expression: COUNT(DISTINCT a.customer_id)
+    unit: customers
+  adoption_rate:
+    description: Percentage of unique engaged customers who adopted at least one product in the selected engagement cohort.
+    synonyms: [customer adoption rate, customer conversion rate]
+    context: engagement_cohort
+    sql_expression: ROUND(100.0 * COUNT(DISTINCT a.customer_id) / NULLIF(COUNT(DISTINCT e.customer_id), 0), 2)
+    unit: percent
+    numerator: adopted_customers
+    denominator: engaged_customers
+  unique_customer_product_adoptions:
+    description: Number of distinct customer-product pairs with an adoption in the selected scope.
+    synonyms: [CID product adoptions, deduplicated product adoptions]
+    context: engagement_cohort
+    sql_expression: COUNT(DISTINCT (a.customer_id, a.product)) FILTER (WHERE a.adoption_id IS NOT NULL)
+    unit: customer_product_pairs
+  average_days_to_adopt:
+    description: Average elapsed days between the attributed engagement and adoption, across adoption events only.
+    synonyms: [time to adoption, adoption latency]
+    context: engagement_cohort
+    sql_expression: ROUND(AVG(DATE_DIFF('day', e.engagement_date, a.adoption_date)), 2)
+    unit: days
+  total_campaigns:
+    description: Number of distinct marketing campaigns.
+    context: campaign
+    sql_expression: COUNT(DISTINCT c.campaign_id)
+    unit: campaigns
+  total_budget_usd:
+    description: Sum of planned campaign budgets, at campaign grain only.
+    synonyms: [marketing budget, planned budget]
+    context: campaign
+    sql_expression: SUM(c.budget_usd)
+    unit: USD
+  qoq_adoption_change_pct:
+    description: Percentage change in total adoption events compared with the preceding calendar quarter.
+    base_metric: total_adoptions
+    calculation: 100.0 * (current_quarter - previous_quarter) / NULLIF(previous_quarter, 0)
+    instructions: Aggregate by quarter first, then compare consecutive calendar quarters; return NULL when the previous quarter is missing or zero.
+    unit: percent

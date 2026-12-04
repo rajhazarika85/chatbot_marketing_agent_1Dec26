@@ -1,0 +1,49 @@
+version: 1
+
+# Learning-project definitions, not production PAM policy.
+rules:
+  - id: BR001
+    name: Valid engagements
+    instruction: Treat every engagement record in the supplied CSV as a valid engagement. Do not restrict to clicks unless explicitly requested.
+  - id: BR002
+    name: Customer identity and deduplication
+    instruction: Identify customers using customer_id. Count distinct customer_id for reach; count distinct engagement_id for engagement events.
+  - id: BR003
+    name: Adoption counting
+    instruction: Count distinct adoption_id for total adoption events, distinct customer_id for adopted customers, and distinct customer_id plus product for deduplicated product adoptions. Do not treat these metrics as interchangeable.
+  - id: BR004
+    name: Adoption attribution
+    instruction: Use adoptions.engagement_id to link an adoption to its credited engagement. Do not infer attribution by customer_id alone. Campaign and customer identifiers should match on linked rows.
+  - id: BR005
+    name: Adoption rate denominator
+    instruction: Use a LEFT JOIN from engagements to adoptions to retain non-adopters. Divide unique adopted customers by unique engaged customers in the same scope and multiply by 100. Return NULL for zero denominator.
+  - id: BR006
+    name: Quarter interpretation
+    instruction: Default to campaign_quarter for quarterly marketing performance and adoption rate. For explicit event-date questions, use engagement_date or adoption_date as appropriate. For adoption-date cohort filtering in a conversion query, apply the adoption-date condition in the LEFT JOIN, not the WHERE clause, to retain eligible non-adopters. Clarify the cohort when needed.
+  - id: BR007
+    name: Customer segmentation
+    instruction: Use customer_segment and country from the engagement linked to the adoption. Do not assume that customers belong permanently to one segment or country.
+  - id: BR008
+    name: Cross-channel reach
+    instruction: Calculate distinct customers across all selected channels directly. Never add channel-level unique customer counts to obtain overall reach. This also applies to product and segment breakdowns.
+  - id: BR009
+    name: Budget aggregation
+    instruction: Aggregate budgets from campaigns at campaign grain before combining with event metrics. Do not sum budgets after a one-to-many event join. Budget is planned, not actual spend; do not label it spend or calculate ROI without revenue and actual spend data.
+  - id: BR010
+    name: Adoption timing
+    instruction: Use the explicit attribution link and actual adoption_date. Adoption must not precede the engagement. The sample has adoption lags of 1 to 14 days; do not infer a universal attribution-window policy from this.
+  - id: BR011
+    name: Quarter-over-quarter comparison
+    instruction: Compare equivalent metric definitions and scopes across quarters. Percentage change is relative to the previous quarter; for rates, also distinguish percentage-point change from percentage change. A decline contribution is a descriptive change, not evidence of causation.
+  - id: BR012
+    name: Missing or unsupported information
+    instruction: Do not invent numbers, unavailable dimensions, or business definitions. Explain missing data and ask for clarification for materially ambiguous requests. The sample is not a complete production dataset.
+
+query_guardrails:
+  - Generate a single read-only DuckDB SELECT statement (WITH/CTEs allowed).
+  - Reference only the declared tables and columns; do not read other files or access external services.
+  - Use explicit join conditions and avoid unintended many-to-many joins.
+  - Apply the same engagement filters to numerator and denominator for adoption-rate calculations.
+  - Use NULLIF for division by zero and do not fabricate values for missing results.
+  - State the metric definition, time scope and relevant assumptions in the business answer.
+  - These are prompt instructions; enforce SQL restrictions separately in the validator and execution environment.

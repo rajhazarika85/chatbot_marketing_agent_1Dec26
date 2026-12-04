@@ -1,0 +1,33 @@
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+chatbot-key.json
+credentials.json
+*service-account*.json
+
+# Python environment
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Local databases
+*.duckdb
+*.duckdb.wal
+
+# IDE and notebook files
+.vscode/
+.idea/
+.ipynb_checkpoints/
+
+# Test and application artifacts
+.pytest_cache/
+logs/
+*.log
+
+# Local data
+data/
+agent_sample_code.py
+cid_.py
+daily_task.md

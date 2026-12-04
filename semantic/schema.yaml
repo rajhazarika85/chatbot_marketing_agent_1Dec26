@@ -1,0 +1,82 @@
+version: 1
+sql_dialect: duckdb
+
+tables:
+  campaigns:
+    source: data/campaigns.csv
+    description: Marketing campaign metadata, including promoted product and planned budget.
+    grain: One row per campaign.
+    primary_key: [campaign_id]
+    columns:
+      campaign_id: {type: VARCHAR, description: Unique campaign identifier}
+      campaign_name: {type: VARCHAR, description: Campaign display name}
+      channel:
+        type: VARCHAR
+        description: Marketing delivery channel
+        values: [Email, Live Event, Website, In-Product Notification, Mobile App]
+      product:
+        type: VARCHAR
+        description: Product promoted by the campaign
+        values: [Conversion Tracking, Broad Match, Value-Based Bidding, Performance Max, Budget Optimization]
+      start_date: {type: DATE, description: Campaign start date}
+      end_date: {type: DATE, description: Campaign end date}
+      campaign_quarter:
+        type: VARCHAR
+        description: Calendar quarter assigned to the campaign
+        values: [2026-Q2, 2026-Q3]
+      budget_usd: {type: BIGINT, description: Planned campaign budget in USD; not actual spend}
+
+  engagements:
+    source: data/engagements.csv
+    description: Customer interactions with marketing campaigns.
+    grain: One row per engagement event; customers may appear multiple times.
+    primary_key: [engagement_id]
+    columns:
+      engagement_id: {type: VARCHAR, description: Unique engagement identifier}
+      campaign_id: {type: VARCHAR, description: Campaign associated with the engagement}
+      customer_id: {type: VARCHAR, description: Customer identifier (CID)}
+      engagement_date: {type: DATE, description: Date the interaction occurred}
+      engagement_type:
+        type: VARCHAR
+        description: Type of interaction
+        values: [click, attend, page_engagement, in_app_engagement]
+      customer_segment:
+        type: VARCHAR
+        description: Customer segment recorded at the engagement
+        values: [Unmanaged, UMM, SBS, MMS]
+      country:
+        type: VARCHAR
+        description: Country recorded at the engagement
+        values: [US, UK, India]
+
+  adoptions:
+    source: data/adoptions.csv
+    description: Product adoption events attributed to marketing engagements in this sample.
+    grain: One row per adoption event; a customer can have multiple adoption events.
+    primary_key: [adoption_id]
+    columns:
+      adoption_id: {type: VARCHAR, description: Unique adoption event identifier}
+      engagement_id: {type: VARCHAR, description: Engagement credited with the adoption}
+      campaign_id: {type: VARCHAR, description: Campaign credited with the adoption}
+      customer_id: {type: VARCHAR, description: Customer who adopted the product}
+      product: {type: VARCHAR, description: Product adopted}
+      adoption_date: {type: DATE, description: Date of product adoption}
+
+relationships:
+  - from: engagements.campaign_id
+    to: campaigns.campaign_id
+    cardinality: many_to_one
+    description: Enrich engagement events with campaign attributes.
+  - from: adoptions.engagement_id
+    to: engagements.engagement_id
+    cardinality: many_to_one
+    description: Attribute adoption to its engagement and retrieve segment and country. The current sample has at most one adoption per engagement.
+  - from: adoptions.campaign_id
+    to: campaigns.campaign_id
+    cardinality: many_to_one
+    description: Direct campaign lookup for adoption-only queries.
+
+# These values describe the provided sample, not permanent data contracts.
+coverage:
+  campaign_quarters: [2026-Q2, 2026-Q3]
+  sample_row_counts: {campaigns: 10, engagements: 246, adoptions: 88}
